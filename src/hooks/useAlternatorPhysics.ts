@@ -29,6 +29,7 @@ export function useAlternatorPhysics({
     effortPct: 0,
     altRectifiedVolts: 0.0,
     rotorAngle: 0,
+    elapsedSeconds: 0,
   });
 
   const simRef = useRef({
@@ -37,6 +38,8 @@ export function useAlternatorPhysics({
     rotorAngle: 0,
     roadOffset: 0,
     wavePhase: 0,
+    elapsedSeconds: 0,
+    timerRunning: false,
   });
 
   const roadCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -44,12 +47,18 @@ export function useAlternatorPhysics({
 
   const triggerPedalPulse = useCallback(() => {
     if (btDeviceName) return;
+    if (simRef.current.soc < 100) {
+      simRef.current.timerRunning = true;
+    }
     simRef.current.speedPct = Math.min(100, simRef.current.speedPct + 14);
   }, [btDeviceName]);
 
   const resetSimulation = useCallback(() => {
     simRef.current.soc = 0;
     simRef.current.speedPct = 0;
+    simRef.current.elapsedSeconds = 0;
+    simRef.current.timerRunning = false;
+
     setTelemetry((prev) => ({
       ...prev,
       soc: 0,
@@ -60,6 +69,7 @@ export function useAlternatorPhysics({
       generatedAmps: 0.0,
       effortPct: 0,
       altRectifiedVolts: 0.0,
+      elapsedSeconds: 0,
     }));
   }, []);
 
@@ -88,11 +98,19 @@ export function useAlternatorPhysics({
         const targetRpm = Math.min(4500, wheelRpm * pulleyRatio);
         const targetPct = Math.min(100, (targetRpm / 4500) * 100);
         s.speedPct += (targetPct - s.speedPct) * Math.min(1, dt * 5);
+        if (targetPct > 2 && s.soc < 100) {
+          s.timerRunning = true;
+        }
       } else {
         s.speedPct = Math.max(0, s.speedPct - dt * 18);
       }
 
       if (s.speedPct < 0.2) s.speedPct = 0;
+
+      // Cronómetro en marcha hasta alcanzar el 100 %
+      if (s.timerRunning && s.soc < 100) {
+        s.elapsedSeconds += dt;
+      }
 
       const rpm = Math.round((s.speedPct / 100) * 4500);
       const hz = Math.round((rpm * 6) / 60);
@@ -108,6 +126,12 @@ export function useAlternatorPhysics({
       const netAmps = generatedAmps - consumedAmps;
 
       s.soc = Math.max(0, Math.min(100, s.soc + netAmps * dt * 0.12));
+
+      // Congelar cronómetro justo al cruzar la meta del 100 %
+      if (s.soc >= 100 && s.timerRunning) {
+        s.soc = 100;
+        s.timerRunning = false;
+      }
 
       const altRectifiedVolts = rpm > 300 ? Math.min(14.4, 9.5 + (rpm / 2200) * 4.9) : 0;
       let voltage = 11.4 + (s.soc / 100) * 1.3;
@@ -143,6 +167,7 @@ export function useAlternatorPhysics({
           effortPct,
           altRectifiedVolts: Number(altRectifiedVolts.toFixed(1)),
           rotorAngle: s.rotorAngle,
+          elapsedSeconds: Number(s.elapsedSeconds.toFixed(1)),
         });
       }
 

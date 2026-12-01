@@ -1,8 +1,8 @@
 export interface ConsumerItem {
-  id: 'lights' | 'sound' | 'ac' | 'defrost';
+  id: string;
   label: string;
-  amps: number;
   emoji: string;
+  amps: number;
 }
 
 export interface TelemetryState {
@@ -17,11 +17,19 @@ export interface TelemetryState {
   effortPct: number;
   altRectifiedVolts: number;
   rotorAngle: number;
+  elapsedSeconds: number;
+}
+
+export interface LeaderboardEntry {
+  id: string;
+  name: string;
+  timeSeconds: number;
+  date: string;
 }
 
 export const CONSUMERS: ConsumerItem[] = [
-  { id: 'lights', label: 'Luces cruce', amps: 8.0, emoji: '💡' },
-  { id: 'sound', label: 'Sonido', amps: 12.0, emoji: '🔊' },
-  { id: 'ac', label: 'Aire acond.', amps: 18.0, emoji: '❄️' },
-  { id: 'defrost', label: 'Luneta térm.', amps: 15.0, emoji: '♨️' },
+  { id: 'lights', label: 'Luces cruce', emoji: '💡', amps: 8.0 },
+  { id: 'sound', label: 'Sonido', emoji: '🔊', amps: 12.0 },
+  { id: 'ac', label: 'Aire acond.', emoji: '❄️', amps: 18.0 },
+  { id: 'defrost', label: 'Luneta térm.', emoji: '♨️', amps: 15.0 },
 ];

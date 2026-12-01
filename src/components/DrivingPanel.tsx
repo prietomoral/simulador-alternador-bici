@@ -1,5 +1,5 @@
-import React from 'react';
-import { CONSUMERS, type TelemetryState } from '../types/simulator';
+import React, { useState, useEffect } from 'react';
+import { CONSUMERS, type TelemetryState, type LeaderboardEntry } from '../types/simulator';
 
 interface DrivingPanelProps {
   roadCanvasRef: React.RefObject<HTMLCanvasElement | null>;
@@ -14,6 +14,8 @@ interface DrivingPanelProps {
   onResetSimulation: () => void;
 }
 
+const STORAGE_KEY = 'ieso_sierra_mesta_top5_ciclistas_v2';
+
 export const DrivingPanel: React.FC<DrivingPanelProps> = ({
   roadCanvasRef,
   telemetry,
@@ -26,15 +28,92 @@ export const DrivingPanel: React.FC<DrivingPanelProps> = ({
   onPedalPulse,
   onResetSimulation,
 }) => {
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [playerName, setPlayerName] = useState('');
+  const [recordSaved, setRecordSaved] = useState(false);
+
   const isGoalReached = telemetry.soc >= 100;
+
+  useEffect(() => {
+    if (!isGoalReached) {
+      setRecordSaved(false);
+      setPlayerName('');
+    }
+  }, [isGoalReached]);
+
+  const handleSaveRecord = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (recordSaved || telemetry.elapsedSeconds <= 0) return;
+
+    const cleanName = playerName.trim() || 'Ciclista Anónimo';
+    const newEntry: LeaderboardEntry = {
+      id: Date.now().toString(),
+      name: cleanName,
+      timeSeconds: telemetry.elapsedSeconds,
+      date: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+
+    const updated = [...leaderboard, newEntry]
+      .sort((a, b) => a.timeSeconds - b.timeSeconds)
+      .slice(0, 5);
+
+    setLeaderboard(updated);
+    setRecordSaved(true);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    } catch {
+      // Ignorar si localStorage no está disponible
+    }
+  };
+
+  const handleClearLeaderboard = () => {
+    if (window.confirm('¿Borrar todos los récords guardados del stand?')) {
+      setLeaderboard([]);
+      localStorage.removeItem(STORAGE_KEY);
+    }
+  };
+
+  const getMedal = (idx: number) => {
+    if (idx === 0) return '🥇';
+    if (idx === 1) return '🥈';
+    if (idx === 2) return '🥉';
+    return `${idx + 1}.º`;
+  };
 
   return (
     <section className="bg-[#151e2e] border border-[#243044] rounded-2xl p-3 flex flex-col justify-between min-h-0 shadow-xl">
-      <h2 className="text-center text-sm sm:text-base font-extrabold text-white pb-2 border-b border-[#243044] flex items-center justify-center gap-1.5 shrink-0">
-        <span className="text-[#f59e0b]">☀️</span> Vista al Volante y Consumidores del Vehículo
-      </h2>
+      <div className="flex items-center justify-between pb-2 border-b border-[#243044] shrink-0 gap-2">
+        <h2 className="text-sm sm:text-base font-extrabold text-white flex items-center gap-1.5">
+          <span className="text-[#f59e0b]">☀️</span> Vista al Volante y Consumidores
+        </h2>
 
-      <div className="flex-1 min-h-[190px] my-2 rounded-xl overflow-hidden border-2 border-[#334155] bg-[#0ea5e9] shadow-inner relative">
+        {/* CRONÓMETRO EN VIVO */}
+        <div className="flex items-center gap-2 bg-[#0b1120] border border-[#334155] px-3 py-1 rounded-lg">
+          <span className="text-[11px] font-bold text-slate-300">⏱️ Tiempo:</span>
+          <span
+            className={`font-mono text-sm sm:text-base font-black ${
+              isGoalReached
+                ? 'text-[#facc15]'
+                : telemetry.elapsedSeconds > 0
+                ? 'text-[#38bdf8]'
+                : 'text-slate-400'
+            }`}
+          >
+            {telemetry.elapsedSeconds.toFixed(1)} s
+          </span>
+        </div>
+      </div>
+
+      {/* ESCENA DE CONDUCCIÓN + BANNER DE META Y REGISTRO DE RÉCORD */}
+      <div className="flex-1 min-h-[165px] my-1.5 rounded-xl overflow-hidden border-2 border-[#334155] bg-[#0ea5e9] shadow-inner relative">
         <canvas
           ref={roadCanvasRef}
           width={900}
@@ -43,30 +122,101 @@ export const DrivingPanel: React.FC<DrivingPanelProps> = ({
         />
 
         {isGoalReached && (
-          <div className="absolute inset-x-4 top-14 bg-slate-950/90 border-2 border-[#facc15] rounded-2xl p-3.5 text-center shadow-[0_0_30px_rgba(250,204,21,0.45)] backdrop-blur-sm">
-            <div className="text-lg sm:text-xl font-black text-[#facc15] tracking-tight">
-              🏆 ¡META ALCANZADA! BATERÍA CARGADA AL 100%
+          <div className="absolute inset-x-4 top-12 bg-slate-950/95 border-2 border-[#facc15] rounded-2xl p-3 text-center shadow-[0_0_30px_rgba(250,204,21,0.5)] backdrop-blur-md">
+            <div className="text-base sm:text-lg font-black text-[#facc15] tracking-tight">
+              🏆 ¡META ALCANZADA EN {telemetry.elapsedSeconds.toFixed(1)} SEGUNDOS!
             </div>
-            <p className="text-xs text-slate-200 mt-1">
-              Has generado suficiente energía eléctrica con tu pedaleo para recargar por completo la batería de 12 V.
-            </p>
+
+            {!recordSaved ? (
+              <form
+                onSubmit={handleSaveRecord}
+                className="mt-2 flex flex-wrap items-center justify-center gap-2"
+              >
+                <input
+                  type="text"
+                  maxLength={22}
+                  value={playerName}
+                  onChange={(e) => setPlayerName(e.target.value)}
+                  placeholder="Tu nombre y curso (ej. Ana 3º ESO)"
+                  className="bg-slate-900 border border-slate-600 focus:border-[#38bdf8] outline-none text-white text-xs px-3 py-1.5 rounded-lg w-56"
+                  autoFocus
+                />
+                <button
+                  type="submit"
+                  className="bg-[#facc15] hover:bg-[#fde047] text-slate-950 font-black text-xs px-3.5 py-1.5 rounded-lg shadow transition cursor-pointer"
+                >
+                  💾 Guardar en Top 5
+                </button>
+              </form>
+            ) : (
+              <p className="text-xs font-bold text-emerald-400 mt-1.5">
+                ✅ ¡Marca registrada en el Ranking del Stand!
+              </p>
+            )}
+
             <button
               type="button"
               onClick={onResetSimulation}
-              className="mt-2.5 bg-[#22c55e] hover:bg-[#4ade80] text-slate-950 font-black text-xs sm:text-sm px-4 py-1.5 rounded-xl shadow transition cursor-pointer"
+              className="mt-2 bg-[#22c55e] hover:bg-[#4ade80] text-slate-950 font-black text-xs px-4 py-1 rounded-lg shadow transition cursor-pointer"
             >
-              🔄 Reiniciar Reto (0%)
+              🔄 Nuevo Participante (Reiniciar a 0%)
             </button>
           </div>
         )}
       </div>
 
-      <div className="bg-[#192336] border border-[#28354b] rounded-xl p-2.5 space-y-2 shrink-0">
+      {/* BARRA COMPACTA: RANKING TOP 5 CICLISTAS DEL STAND (VACÍA HASTA EL PRIMER RÉCORD REAL) */}
+      <div className="bg-[#0f172a] border border-[#243044] rounded-xl px-2.5 py-1.5 mb-1.5 flex items-center justify-between gap-2 shrink-0 overflow-x-auto">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className="text-xs font-black text-[#facc15] uppercase tracking-wider">
+            🏆 Top 5 Stand:
+          </span>
+        </div>
+
+        {leaderboard.length === 0 ? (
+          <div className="flex-1 text-center text-[11px] text-slate-400 italic">
+            Aún no hay marcas registradas. ¡Pedalea hasta el 100% para estrenar el podio!
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 flex-1 justify-around min-w-0">
+            {leaderboard.map((entry, index) => (
+              <div
+                key={entry.id}
+                className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] border shrink-0 ${
+                  index === 0
+                    ? 'bg-amber-500/15 border-amber-400/50 text-amber-200 font-extrabold'
+                    : 'bg-slate-900/90 border-slate-700/70 text-slate-200 font-semibold'
+                }`}
+              >
+                <span>{getMedal(index)}</span>
+                <span className="truncate max-w-[95px]">{entry.name}</span>
+                <span className="text-[#38bdf8] font-mono font-black">
+                  {entry.timeSeconds.toFixed(1)}s
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {leaderboard.length > 0 && (
+          <button
+            type="button"
+            onClick={handleClearLeaderboard}
+            title="Borrar todos los récords"
+            className="text-[10px] text-slate-400 hover:text-rose-400 px-1.5 py-0.5 rounded transition cursor-pointer shrink-0"
+          >
+            🗑️
+          </button>
+        )}
+      </div>
+
+      {/* PANEL DE PEDALEO Y CONSUMIDORES */}
+      <div className="bg-[#192336] border border-[#28354b] rounded-xl p-2 space-y-1.5 shrink-0">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={onPedalPulse}
-            className={`flex-1 py-2.5 px-4 rounded-xl font-black text-sm sm:text-base tracking-tight transition flex items-center justify-center gap-2 shadow-md cursor-pointer active:scale-[0.99] ${
+            className={`flex-1 py-2 px-4 rounded-xl font-black text-sm tracking-tight transition flex items-center justify-center gap-2 shadow-md cursor-pointer active:scale-[0.99] ${
               btDeviceName
                 ? 'bg-emerald-500 text-slate-950'
                 : 'bg-[#22c55e] hover:bg-[#4ade80] text-slate-950 shadow-[0_0_16px_rgba(34,197,94,0.3)]'
@@ -80,11 +230,11 @@ export const DrivingPanel: React.FC<DrivingPanelProps> = ({
             </span>
           </button>
 
-          <div className="bg-[#0f172a] border border-[#1e293b] rounded-xl px-3.5 py-1.5 flex items-center gap-2 shrink-0">
+          <div className="bg-[#0f172a] border border-[#1e293b] rounded-xl px-3 py-1.5 flex items-center gap-2 shrink-0">
             <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-300">
-              CONSUMO TOTAL:
+              CONSUMO:
             </span>
-            <span className="text-base font-black text-[#facc15]">
+            <span className="text-sm font-black text-[#facc15]">
               {telemetry.consumedAmps.toFixed(1)} A
             </span>
           </div>
@@ -129,14 +279,6 @@ export const DrivingPanel: React.FC<DrivingPanelProps> = ({
             );
           })}
         </div>
-
-        <p className="text-center text-[10px] text-slate-300 leading-none">
-          Pulsa repetidamente{' '}
-          <kbd className="bg-[#0f172a] border border-[#334155] px-1 py-0.5 rounded text-[#facc15] font-bold">
-            ESPACIO
-          </kbd>{' '}
-          para pedalear. Enciende varios aparatos (hasta <strong className="text-white">53.0 A</strong>) y observa el esfuerzo necesario.
-        </p>
       </div>
     </section>
   );
