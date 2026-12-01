@@ -40,16 +40,17 @@ export function useAlternatorPhysics({
     wavePhase: 0,
     elapsedSeconds: 0,
     timerRunning: false,
+    isFinished: false,
   });
 
   const roadCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const scopeCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const triggerPedalPulse = useCallback(() => {
-    if (btDeviceName) return;
-    if (simRef.current.soc < 100) {
-      simRef.current.timerRunning = true;
-    }
+    // Si ya llegó a la meta (100 %), bloquear cualquier pedalada hasta reiniciar
+    if (btDeviceName || simRef.current.isFinished || simRef.current.soc >= 100) return;
+
+    simRef.current.timerRunning = true;
     simRef.current.speedPct = Math.min(100, simRef.current.speedPct + 14);
   }, [btDeviceName]);
 
@@ -58,6 +59,7 @@ export function useAlternatorPhysics({
     simRef.current.speedPct = 0;
     simRef.current.elapsedSeconds = 0;
     simRef.current.timerRunning = false;
+    simRef.current.isFinished = false;
 
     setTelemetry((prev) => ({
       ...prev,
@@ -77,7 +79,10 @@ export function useAlternatorPhysics({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Space' && document.activeElement?.tagName !== 'INPUT') {
         e.preventDefault();
-        if (!e.repeat) triggerPedalPulse();
+        // Bloquear tecla Espacio si ya terminó la carrera
+        if (!e.repeat && !simRef.current.isFinished) {
+          triggerPedalPulse();
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -94,11 +99,16 @@ export function useAlternatorPhysics({
       lastTime = now;
       const s = simRef.current;
 
-      if (btDeviceName) {
+      if (s.isFinished) {
+        // Frenada progresiva tras cruzar la meta hasta detenerse por completo
+        s.speedPct = Math.max(0, s.speedPct - dt * 45);
+        if (s.speedPct < 0.2) s.speedPct = 0;
+        s.soc = 100;
+      } else if (btDeviceName) {
         const targetRpm = Math.min(4500, wheelRpm * pulleyRatio);
         const targetPct = Math.min(100, (targetRpm / 4500) * 100);
         s.speedPct += (targetPct - s.speedPct) * Math.min(1, dt * 5);
-        if (targetPct > 2 && s.soc < 100) {
+        if (targetPct > 2) {
           s.timerRunning = true;
         }
       } else {
@@ -107,8 +117,8 @@ export function useAlternatorPhysics({
 
       if (s.speedPct < 0.2) s.speedPct = 0;
 
-      // Cronómetro en marcha hasta alcanzar el 100 %
-      if (s.timerRunning && s.soc < 100) {
+      // Cronómetro en marcha solo mientras no haya terminado
+      if (s.timerRunning && !s.isFinished) {
         s.elapsedSeconds += dt;
       }
 
@@ -121,27 +131,32 @@ export function useAlternatorPhysics({
         0
       );
 
-      const chargeAllowance = s.soc < 100 ? 25 : 0;
-      const generatedAmps = Math.min(maxCapAmps, consumedAmps + chargeAllowance);
-      const netAmps = generatedAmps - consumedAmps;
+      const chargeAllowance = !s.isFinished && s.soc < 100 ? 25 : 0;
+      const generatedAmps = s.isFinished ? 0 : Math.min(maxCapAmps, consumedAmps + chargeAllowance);
+      const netAmps = s.isFinished ? 0 : generatedAmps - consumedAmps;
 
-      s.soc = Math.max(0, Math.min(100, s.soc + netAmps * dt * 0.12));
+      if (!s.isFinished) {
+        s.soc = Math.max(0, Math.min(100, s.soc + netAmps * dt * 0.12));
 
-      // Congelar cronómetro justo al cruzar la meta del 100 %
-      if (s.soc >= 100 && s.timerRunning) {
-        s.soc = 100;
-        s.timerRunning = false;
+        // Al alcanzar el 100 %: marcar fin de carrera, congelar cronómetro y bloquear entradas
+        if (s.soc >= 100) {
+          s.soc = 100;
+          s.isFinished = true;
+          s.timerRunning = false;
+        }
       }
 
       const altRectifiedVolts = rpm > 300 ? Math.min(14.4, 9.5 + (rpm / 2200) * 4.9) : 0;
       let voltage = 11.4 + (s.soc / 100) * 1.3;
-      if (altRectifiedVolts > voltage) {
+      if (s.isFinished) {
+        voltage = 12.7; // Batería cargada al 100 % en reposo tras cruzar meta
+      } else if (altRectifiedVolts > voltage) {
         voltage = Math.min(14.4, altRectifiedVolts);
       } else if (netAmps < 0) {
         voltage = Math.max(11.4, voltage + netAmps * 0.015);
       }
 
-      const effortPct = rpm > 100 ? Math.min(100, Math.round((generatedAmps / 65) * 100)) : 0;
+      const effortPct = !s.isFinished && rpm > 100 ? Math.min(100, Math.round((generatedAmps / 65) * 100)) : 0;
 
       s.rotorAngle += (rpm / 60) * Math.PI * 2 * dt * 0.25;
       s.roadOffset += (s.speedPct / 100) * 260 * dt;

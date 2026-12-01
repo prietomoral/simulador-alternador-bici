@@ -112,7 +112,7 @@ export const DrivingPanel: React.FC<DrivingPanelProps> = ({
         </div>
       </div>
 
-      {/* ESCENA DE CONDUCCIÓN + BANNER DE META Y REGISTRO DE RÉCORD */}
+      {/* ESCENA DE CONDUCCIÓN + BANNER DE META Y REINICIO OBLIGATORIO */}
       <div className="flex-1 min-h-[165px] my-1.5 rounded-xl overflow-hidden border-2 border-[#334155] bg-[#0ea5e9] shadow-inner relative">
         <canvas
           ref={roadCanvasRef}
@@ -126,6 +126,9 @@ export const DrivingPanel: React.FC<DrivingPanelProps> = ({
             <div className="text-base sm:text-lg font-black text-[#facc15] tracking-tight">
               🏆 ¡META ALCANZADA EN {telemetry.elapsedSeconds.toFixed(1)} SEGUNDOS!
             </div>
+            <p className="text-[11px] text-slate-300 mt-0.5">
+              Reto completado. Registra tu marca o pulsa reiniciar para comenzar de nuevo.
+            </p>
 
             {!recordSaved ? (
               <form
@@ -157,15 +160,15 @@ export const DrivingPanel: React.FC<DrivingPanelProps> = ({
             <button
               type="button"
               onClick={onResetSimulation}
-              className="mt-2 bg-[#22c55e] hover:bg-[#4ade80] text-slate-950 font-black text-xs px-4 py-1 rounded-lg shadow transition cursor-pointer"
+              className="mt-2.5 bg-[#22c55e] hover:bg-[#4ade80] text-slate-950 font-black text-xs sm:text-sm px-5 py-1.5 rounded-xl shadow transition cursor-pointer"
             >
-              🔄 Nuevo Participante (Reiniciar a 0%)
+              🔄 Reiniciar Reto (0%)
             </button>
           </div>
         )}
       </div>
 
-      {/* BARRA COMPACTA: RANKING TOP 5 CICLISTAS DEL STAND (VACÍA HASTA EL PRIMER RÉCORD REAL) */}
+      {/* BARRA COMPACTA: RANKING TOP 5 CICLISTAS DEL STAND */}
       <div className="bg-[#0f172a] border border-[#243044] rounded-xl px-2.5 py-1.5 mb-1.5 flex items-center justify-between gap-2 shrink-0 overflow-x-auto">
         <div className="flex items-center gap-1.5 shrink-0">
           <span className="text-xs font-black text-[#facc15] uppercase tracking-wider">
@@ -210,21 +213,26 @@ export const DrivingPanel: React.FC<DrivingPanelProps> = ({
         )}
       </div>
 
-      {/* PANEL DE PEDALEO Y CONSUMIDORES */}
+      {/* PANEL DE PEDALEO Y CONSUMIDORES (BLOQUEADO AL LLEGAR A LA META) */}
       <div className="bg-[#192336] border border-[#28354b] rounded-xl p-2 space-y-1.5 shrink-0">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            disabled={isGoalReached}
             onClick={onPedalPulse}
-            className={`flex-1 py-2 px-4 rounded-xl font-black text-sm tracking-tight transition flex items-center justify-center gap-2 shadow-md cursor-pointer active:scale-[0.99] ${
-              btDeviceName
-                ? 'bg-emerald-500 text-slate-950'
-                : 'bg-[#22c55e] hover:bg-[#4ade80] text-slate-950 shadow-[0_0_16px_rgba(34,197,94,0.3)]'
+            className={`flex-1 py-2 px-4 rounded-xl font-black text-sm tracking-tight transition flex items-center justify-center gap-2 shadow-md ${
+              isGoalReached
+                ? 'bg-slate-700 text-slate-400 cursor-not-allowed opacity-75'
+                : btDeviceName
+                ? 'bg-emerald-500 text-slate-950 cursor-pointer'
+                : 'bg-[#22c55e] hover:bg-[#4ade80] text-slate-950 shadow-[0_0_16px_rgba(34,197,94,0.3)] cursor-pointer active:scale-[0.99]'
             }`}
           >
-            <span>🚴</span>
+            <span>{isGoalReached ? '🏁' : '🚴'}</span>
             <span>
-              {btDeviceName
+              {isGoalReached
+                ? 'Meta Alcanzada — Pulsa Reiniciar arriba'
+                : btDeviceName
                 ? `Velocímetro BLE Activo (${speedKmh.toFixed(1)} km/h)`
                 : 'Pedalear / Acelerar (ESPACIO)'}
             </span>
@@ -246,6 +254,7 @@ export const DrivingPanel: React.FC<DrivingPanelProps> = ({
                 type="range"
                 min={5}
                 max={22}
+                disabled={isGoalReached}
                 value={pulleyRatio}
                 onChange={(e) => onPulleyChange(Number(e.target.value))}
                 className="w-20 accent-emerald-400 cursor-pointer"
@@ -261,8 +270,11 @@ export const DrivingPanel: React.FC<DrivingPanelProps> = ({
               <button
                 key={item.id}
                 type="button"
+                disabled={isGoalReached}
                 onClick={() => onToggleConsumer(item.id)}
-                className={`py-1.5 px-2.5 rounded-xl border transition cursor-pointer flex items-center justify-between gap-1.5 ${
+                className={`py-1.5 px-2.5 rounded-xl border transition flex items-center justify-between gap-1.5 ${
+                  isGoalReached ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+                } ${
                   isOn
                     ? 'bg-[#1e293b] border-[#eab308] shadow-[0_0_10px_rgba(234,179,8,0.2)]'
                     : 'bg-[#172033] border-[#293548] opacity-80 hover:opacity-100'
