@@ -144,16 +144,42 @@ export function drawRoadScene(
     drawBrightPalmTree(ctx, rightX, y, scale, 1);
   }
 
-  // 6. ARCO DE META AL LLEGAR AL 95% - 100%
+  // 6. METAS VOLANTES LENTAS (Solo muestran los metros que faltan: 750 m, 500 m, 250 m)
+  const flyingSprints = [
+    { targetPct: 25, remainingMeters: 750, accentColor: '#38bdf8' },
+    { targetPct: 50, remainingMeters: 500, accentColor: '#facc15' },
+    { targetPct: 75, remainingMeters: 250, accentColor: '#fb923c' },
+  ];
+
+  for (const sprint of flyingSprints) {
+    // Rango amplio de 12 % para que se acerque despacio y se lea perfectamente
+    const startSoc = sprint.targetPct - 8;
+    const endSoc = sprint.targetPct + 4;
+    if (soc >= startSoc && soc <= endSoc) {
+      const sprintProgress = (soc - startSoc) / (endSoc - startSoc);
+      drawFlyingSprintArch(
+        ctx,
+        vanishX,
+        w,
+        h,
+        horizonY,
+        sprintProgress,
+        sprint.remainingMeters,
+        sprint.accentColor
+      );
+    }
+  }
+
+  // 7. ARCO DE META FINAL AL LLEGAR AL 95% - 100%
   if (soc >= 95) {
     const finishProgress = soc >= 100 ? 0.52 : ((soc - 95) / 5) * 0.52;
     drawFinishLineArch(ctx, vanishX, w, h, horizonY, finishProgress, soc >= 100);
   }
 
-  // 7. SALPICADERO COMPLETO CON MARCADOR DESPEJADO Y VOLANTE DEPORTIVO
+  // 8. SALPICADERO COMPLETO CON MARCADOR DESPEJADO Y VOLANTE DEPORTIVO
   drawRealisticDashboardAndWheel(ctx, w, h, speedPct, voltage, soc, offset);
 
-  // 8. BARRA HUD SUPERIOR FLOTANTE
+  // 9. BARRA HUD SUPERIOR FLOTANTE
   const hudX = 18;
   const hudY = 12;
   const hudW = w - 36;
@@ -181,6 +207,70 @@ export function drawRoadScene(
     const batWidth = ((hudW - 28) * soc) / 100;
     ctx.fillRect(hudX + 14, hudY + 26, batWidth, 5);
   }
+}
+
+/* --- ARCO DE META VOLANTE (SOLO METROS RESTANTES, AVANCE LENTO) --- */
+function drawFlyingSprintArch(
+  ctx: CanvasRenderingContext2D,
+  vanishX: number,
+  w: number,
+  h: number,
+  horizonY: number,
+  progress: number,
+  metersLeft: number,
+  accentColor: string
+) {
+  // Avance lineal suave para que permanezca más tiempo en la zona media y legible
+  const p = 0.08 + progress * 0.84;
+  const y = horizonY + p * (h - horizonY);
+  const centerX = vanishX + (w * 0.40 - vanishX) * p;
+  const roadHalfWidth = w * (0.032 + p * 0.44);
+  const leftPostX = centerX - roadHalfWidth;
+  const rightPostX = centerX + roadHalfWidth;
+  const archHeight = 34 + p * 120;
+
+  // Línea discontinua transversal en el asfalto
+  ctx.strokeStyle = accentColor;
+  ctx.lineWidth = Math.max(2, p * 6);
+  ctx.setLineDash([10, 8]);
+  ctx.beginPath();
+  ctx.moveTo(leftPostX, y);
+  ctx.lineTo(rightPostX, y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Postes laterales
+  const postW = Math.max(3, p * 11);
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(leftPostX - postW / 2, y - archHeight, postW, archHeight);
+  ctx.fillRect(rightPostX - postW / 2, y - archHeight, postW, archHeight);
+
+  ctx.fillStyle = accentColor;
+  ctx.fillRect(leftPostX - 1.5, y - archHeight, 3, archHeight);
+  ctx.fillRect(rightPostX - 1.5, y - archHeight, 3, archHeight);
+
+  // Pancarta superior limpia solo con los metros que faltan
+  const bannerH = Math.max(18, p * 40);
+  const bannerY = y - archHeight;
+
+  ctx.fillStyle = 'rgba(9, 13, 22, 0.94)';
+  ctx.strokeStyle = accentColor;
+  ctx.lineWidth = Math.max(1.5, p * 3);
+  ctx.beginPath();
+  ctx.roundRect(leftPostX - postW, bannerY, roadHalfWidth * 2 + postW * 2, bannerH, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  const fontSize = Math.max(10, Math.round(p * 23));
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `900 ${fontSize}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillText(
+    `🚩 FALTAN ${metersLeft} m`,
+    centerX,
+    bannerY + bannerH * 0.68
+  );
+  ctx.textAlign = 'left';
 }
 
 /* --- LÍNEA BLANCA DISCONTINUA CENTRAL (NORMATIVA ESPAÑOLA) --- */
@@ -277,11 +367,12 @@ function drawRealisticDashboardAndWheel(
   soc: number,
   offset: number
 ) {
-  const cx = w * 0.37; // Puesto del conductor a la izquierda
-  const cy = h * 0.915; // Volante más bajo para dejar todo el marcador libre arriba
+  const cx = w * 0.37;
+  const cy = h * 0.915;
   const radius = 56;
   const displaySpeedKmh = Math.round((speedPct / 100) * 120);
   const roundedSoc = Math.round(soc);
+  const remainingMeters = Math.max(0, Math.round((100 - soc) * 10));
 
   // 1. CUERPO PRINCIPAL DEL SALPICADERO
   const dashGrad = ctx.createLinearGradient(0, h * 0.72, 0, h);
@@ -324,10 +415,10 @@ function drawRealisticDashboardAndWheel(
   drawAirVent(ctx, w * 0.66, h * 0.88, 48, 20);
   drawAirVent(ctx, w * 0.91, h * 0.885, 56, 24);
 
-  // 3. PANTALLA MULTIMEDIA CENTRAL (Infotainment con GPS, velocidad y batería)
+  // 3. PANTALLA MULTIMEDIA CENTRAL (GPS, batería y metros restantes hasta meta)
   const screenX = w * 0.565;
   const screenY = h * 0.725;
-  const screenW = 152;
+  const screenW = 158;
   const screenH = 56;
 
   ctx.fillStyle = '#090d16';
@@ -340,27 +431,31 @@ function drawRealisticDashboardAndWheel(
 
   // Mini mapa GPS
   ctx.fillStyle = '#132a3a';
-  ctx.fillRect(screenX + 5, screenY + 5, 54, screenH - 10);
+  ctx.fillRect(screenX + 5, screenY + 5, 52, screenH - 10);
   ctx.strokeStyle = '#38bdf8';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(screenX + 12, screenY + screenH - 8);
   ctx.lineTo(screenX + 26, screenY + 26);
-  ctx.lineTo(screenX + 46, screenY + 12);
+  ctx.lineTo(screenX + 44, screenY + 12);
   ctx.stroke();
 
-  // Telemetría en la pantalla multimedia
+  // Telemetría y distancia a meta
   ctx.fillStyle = '#f8fafc';
   ctx.font = 'bold 9.5px sans-serif';
-  ctx.fillText(`BAT: ${roundedSoc}%  |  ${voltage.toFixed(1)} V`, screenX + 64, screenY + 18);
+  ctx.fillText(`BAT: ${roundedSoc}%  |  ${voltage.toFixed(1)} V`, screenX + 62, screenY + 18);
   ctx.fillStyle = '#facc15';
-  ctx.font = '900 11px sans-serif';
-  ctx.fillText(`VEL: ${displaySpeedKmh} km/h`, screenX + 64, screenY + 33);
+  ctx.font = '900 10.5px sans-serif';
+  ctx.fillText(`META: ${remainingMeters} m`, screenX + 62, screenY + 33);
   ctx.fillStyle = speedPct > 0 ? '#22c55e' : '#94a3b8';
   ctx.font = 'bold 9px sans-serif';
-  ctx.fillText(speedPct > 0 ? '● CARGANDO' : '● EN ESPERA', screenX + 64, screenY + 47);
+  ctx.fillText(
+    roundedSoc >= 100 ? '🏁 META ALCANZADA' : speedPct > 0 ? '● CARGANDO' : '● EN ESPERA',
+    screenX + 62,
+    screenY + 47
+  );
 
-  // 4. CUADRO DE INSTRUMENTOS DIGITAL (Elevado y con la velocidad en la zona superior despejada)
+  // 4. CUADRO DE INSTRUMENTOS DIGITAL (Velocidad en la parte superior despejada)
   const clusterW = 152;
   const clusterH = 60;
   const clusterX = cx - clusterW / 2;
@@ -374,7 +469,6 @@ function drawRealisticDashboardAndWheel(
   ctx.fill();
   ctx.stroke();
 
-  // Lectura grande de VELOCIDAD en la parte superior del cuadro (100% libre del volante)
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffffff';
   ctx.font = '900 24px sans-serif';
@@ -384,7 +478,6 @@ function drawRealisticDashboardAndWheel(
   ctx.font = 'bold 12px sans-serif';
   ctx.fillText('km/h', cx + 26, clusterY + 27);
 
-  // Barra de progreso de velocidad en la franja inferior del cuadro
   const barX = clusterX + 14;
   const barY = clusterY + 36;
   const barW = clusterW - 28;
@@ -402,7 +495,6 @@ function drawRealisticDashboardAndWheel(
     ctx.fill();
   }
 
-  // Escala 0 - 60 - 120 debajo de la barra
   ctx.fillStyle = '#94a3b8';
   ctx.font = 'bold 8px sans-serif';
   ctx.fillText('0', clusterX + 16, clusterY + 52);
@@ -417,7 +509,6 @@ function drawRealisticDashboardAndWheel(
   ctx.translate(cx, cy);
   ctx.rotate(steerAngle);
 
-  // Levas secuenciales
   ctx.fillStyle = '#94a3b8';
   ctx.beginPath();
   ctx.roundRect(-radius - 2, -22, 13, 26, 4);
@@ -429,7 +520,6 @@ function drawRealisticDashboardAndWheel(
   ctx.fillText('−', -radius + 2, -6);
   ctx.fillText('+', radius - 8, -6);
 
-  // Sombra y aro principal
   ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
   ctx.lineWidth = 13;
   ctx.beginPath();
@@ -442,7 +532,6 @@ function drawRealisticDashboardAndWheel(
   ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Empuñaduras ergonómicas
   ctx.strokeStyle = '#0f172a';
   ctx.lineWidth = 13;
   ctx.lineCap = 'round';
@@ -454,7 +543,6 @@ function drawRealisticDashboardAndWheel(
   ctx.stroke();
   ctx.lineCap = 'butt';
 
-  // Costura roja
   ctx.strokeStyle = '#f43f5e';
   ctx.lineWidth = 1.3;
   ctx.setLineDash([3, 3]);
@@ -463,14 +551,12 @@ function drawRealisticDashboardAndWheel(
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Marca superior roja
   ctx.strokeStyle = '#fb7185';
   ctx.lineWidth = 11;
   ctx.beginPath();
   ctx.arc(0, 0, radius, Math.PI * 1.475, Math.PI * 1.525);
   ctx.stroke();
 
-  // Radios metálicos cepillados
   const spokeGrad = ctx.createLinearGradient(-radius, -10, radius, 20);
   spokeGrad.addColorStop(0, '#94a3b8');
   spokeGrad.addColorStop(0.5, '#cbd5e1');
@@ -501,7 +587,6 @@ function drawRealisticDashboardAndWheel(
   ctx.closePath();
   ctx.fill();
 
-  // Botoneras multifunción
   ctx.fillStyle = '#0f172a';
   ctx.beginPath();
   ctx.roundRect(-43, -4.5, 16, 9, 2.5);
@@ -516,7 +601,6 @@ function drawRealisticDashboardAndWheel(
   ctx.arc(38, 0, 1.5, 0, Math.PI * 2);
   ctx.fill();
 
-  // Núcleo central
   const hubGrad = ctx.createRadialGradient(-4, -5, 3, 0, 0, 22);
   hubGrad.addColorStop(0, '#334155');
   hubGrad.addColorStop(1, '#0f172a');
@@ -528,7 +612,6 @@ function drawRealisticDashboardAndWheel(
   ctx.lineWidth = 1.6;
   ctx.stroke();
 
-  // Emblema central
   ctx.fillStyle = '#e11d48';
   ctx.beginPath();
   ctx.moveTo(0, -5);
