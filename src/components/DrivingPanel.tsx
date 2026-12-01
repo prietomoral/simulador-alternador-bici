@@ -14,7 +14,7 @@ interface DrivingPanelProps {
   onResetSimulation: () => void;
 }
 
-const STORAGE_KEY = 'ieso_sierra_mesta_top5_ciclistas_v2';
+const STORAGE_KEY = 'ieso_sierra_mesta_top5_ciclistas_v3';
 
 export const DrivingPanel: React.FC<DrivingPanelProps> = ({
   roadCanvasRef,
@@ -49,15 +49,22 @@ export const DrivingPanel: React.FC<DrivingPanelProps> = ({
     }
   }, [isGoalReached]);
 
+  const currentActiveList = CONSUMERS.filter((item) => activeConsumers[item.id]);
+
   const handleSaveRecord = (e: React.FormEvent) => {
     e.preventDefault();
     if (recordSaved || telemetry.elapsedSeconds <= 0) return;
 
     const cleanName = playerName.trim() || 'Ciclista Anónimo';
+    const activeIds = currentActiveList.map((item) => item.id);
+    const totalAmps = currentActiveList.reduce((acc, item) => acc + item.amps, 0);
+
     const newEntry: LeaderboardEntry = {
       id: Date.now().toString(),
       name: cleanName,
       timeSeconds: telemetry.elapsedSeconds,
+      activeConsumerIds: activeIds,
+      totalAmps,
       date: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
 
@@ -86,6 +93,32 @@ export const DrivingPanel: React.FC<DrivingPanelProps> = ({
     if (idx === 1) return '🥈';
     if (idx === 2) return '🥉';
     return `${idx + 1}.º`;
+  };
+
+  const renderConsumerIcons = (activeIds: string[]) => {
+    const usedSet = new Set(activeIds || []);
+    return (
+      <span className="inline-flex items-center gap-0.5 bg-slate-950/80 border border-slate-700/70 px-1 py-0.5 rounded">
+        {CONSUMERS.map((consumer) => {
+          const isUsed = usedSet.has(consumer.id);
+          return (
+            <span
+              key={consumer.id}
+              title={
+                isUsed
+                  ? `${consumer.label} activado (${consumer.amps} A)`
+                  : `${consumer.label} apagado`
+              }
+              className={`text-[10px] leading-none transition ${
+                isUsed ? 'opacity-100 scale-105' : 'opacity-20 grayscale'
+              }`}
+            >
+              {consumer.emoji}
+            </span>
+          );
+        })}
+      </span>
+    );
   };
 
   return (
@@ -122,13 +155,30 @@ export const DrivingPanel: React.FC<DrivingPanelProps> = ({
         />
 
         {isGoalReached && (
-          <div className="absolute inset-x-4 top-12 bg-slate-950/95 border-2 border-[#facc15] rounded-2xl p-3 text-center shadow-[0_0_30px_rgba(250,204,21,0.5)] backdrop-blur-md">
+          <div className="absolute inset-x-4 top-10 bg-slate-950/95 border-2 border-[#facc15] rounded-2xl p-3 text-center shadow-[0_0_30px_rgba(250,204,21,0.5)] backdrop-blur-md">
             <div className="text-base sm:text-lg font-black text-[#facc15] tracking-tight">
               🏆 ¡META ALCANZADA EN {telemetry.elapsedSeconds.toFixed(1)} SEGUNDOS!
             </div>
-            <p className="text-[11px] text-slate-300 mt-0.5">
-              Reto completado. Registra tu marca o pulsa reiniciar para comenzar de nuevo.
-            </p>
+
+            {/* ICONOS DE LOS CONSUMIDORES LLEVADOS EN EL RETO */}
+            <div className="mt-1.5 flex items-center justify-center gap-2 text-xs text-slate-200">
+              <span>Equipamiento activado:</span>
+              <span className="inline-flex items-center gap-1.5 bg-slate-900 border border-slate-700 px-2.5 py-1 rounded-lg">
+                {CONSUMERS.map((consumer) => {
+                  const isUsed = Boolean(activeConsumers[consumer.id]);
+                  return (
+                    <span
+                      key={consumer.id}
+                      className={`text-sm ${
+                        isUsed ? 'opacity-100' : 'opacity-20 grayscale'
+                      }`}
+                    >
+                      {consumer.emoji}
+                    </span>
+                  );
+                })}
+              </span>
+            </div>
 
             {!recordSaved ? (
               <form
@@ -160,7 +210,7 @@ export const DrivingPanel: React.FC<DrivingPanelProps> = ({
             <button
               type="button"
               onClick={onResetSimulation}
-              className="mt-2.5 bg-[#22c55e] hover:bg-[#4ade80] text-slate-950 font-black text-xs sm:text-sm px-5 py-1.5 rounded-xl shadow transition cursor-pointer"
+              className="mt-2 bg-[#22c55e] hover:bg-[#4ade80] text-slate-950 font-black text-xs sm:text-sm px-5 py-1 rounded-xl shadow transition cursor-pointer"
             >
               🔄 Reiniciar Reto (0%)
             </button>
@@ -168,7 +218,7 @@ export const DrivingPanel: React.FC<DrivingPanelProps> = ({
         )}
       </div>
 
-      {/* BARRA COMPACTA: RANKING TOP 5 CICLISTAS DEL STAND */}
+      {/* BARRA COMPACTA: RANKING TOP 5 CON ICONOS DE CONSUMIDORES LLEVADOS */}
       <div className="bg-[#0f172a] border border-[#243044] rounded-xl px-2.5 py-1.5 mb-1.5 flex items-center justify-between gap-2 shrink-0 overflow-x-auto">
         <div className="flex items-center gap-1.5 shrink-0">
           <span className="text-xs font-black text-[#facc15] uppercase tracking-wider">
@@ -181,18 +231,19 @@ export const DrivingPanel: React.FC<DrivingPanelProps> = ({
             Aún no hay marcas registradas. ¡Pedalea hasta el 100% para estrenar el podio!
           </div>
         ) : (
-          <div className="flex items-center gap-2 flex-1 justify-around min-w-0">
+          <div className="flex items-center gap-1.5 flex-1 justify-around min-w-0">
             {leaderboard.map((entry, index) => (
               <div
                 key={entry.id}
-                className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] border shrink-0 ${
+                className={`flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] border shrink-0 ${
                   index === 0
                     ? 'bg-amber-500/15 border-amber-400/50 text-amber-200 font-extrabold'
                     : 'bg-slate-900/90 border-slate-700/70 text-slate-200 font-semibold'
                 }`}
               >
                 <span>{getMedal(index)}</span>
-                <span className="truncate max-w-[95px]">{entry.name}</span>
+                <span className="truncate max-w-[80px]">{entry.name}</span>
+                {renderConsumerIcons(entry.activeConsumerIds)}
                 <span className="text-[#38bdf8] font-mono font-black">
                   {entry.timeSeconds.toFixed(1)}s
                 </span>

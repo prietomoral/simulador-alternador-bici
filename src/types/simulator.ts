@@ -24,6 +24,8 @@ export interface LeaderboardEntry {
   id: string;
   name: string;
   timeSeconds: number;
+  activeConsumerIds: string[];
+  totalAmps: number;
   date: string;
 }
 
