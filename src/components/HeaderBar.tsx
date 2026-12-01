@@ -21,18 +21,29 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   return (
     <>
       <header className="bg-[#111827] border border-[#1e293b] rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shadow-md shrink-0">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="bg-[#f59e0b] text-slate-950 font-black text-[10px] uppercase tracking-wider px-2 py-0.5 rounded">
-              STAND EXPOSICIÓN
-            </span>
-            <h1 className="text-base sm:text-xl font-extrabold text-[#38bdf8] tracking-tight leading-none">
-              Simulador: Alternador en Bicicleta y Batería de 12 V
-            </h1>
+        <div className="flex items-center gap-3">
+          {/* Logotipo IESO Sierra la Mesta en tarjeta blanca para máximo contraste */}
+          <div className="bg-white border-2 border-[#f59e0b]/80 rounded-lg px-2 py-1 shadow-sm shrink-0 flex items-center justify-center">
+            <img
+              src="/logo.jpg"
+              alt="Logo I.E.S.O. Sierra la Mesta - Santa Amalia"
+              className="h-9 sm:h-10 w-auto object-contain block"
+            />
           </div>
-          <p className="text-[11px] text-slate-300 mt-0.5">
-            Feria de la FP • FP de Grado Básico en Mantenimiento de Vehículos — IESO Sierra la Mesta
-          </p>
+
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="bg-[#f59e0b] text-slate-950 font-black text-[10px] uppercase tracking-wider px-2 py-0.5 rounded">
+                STAND EXPOSICIÓN
+              </span>
+              <h1 className="text-base sm:text-xl font-extrabold text-[#38bdf8] tracking-tight leading-none">
+                Simulador: Alternador en Bicicleta y Batería de 12 V
+              </h1>
+            </div>
+            <p className="text-[11px] text-slate-300 mt-0.5">
+              Feria de la FP • FP de Grado Básico en Mantenimiento de Vehículos — IESO Sierra la Mesta (Santa Amalia)
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">

@@ -11,6 +11,7 @@ interface DrivingPanelProps {
   onPulleyChange: (val: number) => void;
   onToggleConsumer: (id: string) => void;
   onPedalPulse: () => void;
+  onResetSimulation: () => void;
 }
 
 export const DrivingPanel: React.FC<DrivingPanelProps> = ({
@@ -23,7 +24,10 @@ export const DrivingPanel: React.FC<DrivingPanelProps> = ({
   onPulleyChange,
   onToggleConsumer,
   onPedalPulse,
+  onResetSimulation,
 }) => {
+  const isGoalReached = telemetry.soc >= 100;
+
   return (
     <section className="bg-[#151e2e] border border-[#243044] rounded-2xl p-3 flex flex-col justify-between min-h-0 shadow-xl">
       <h2 className="text-center text-sm sm:text-base font-extrabold text-white pb-2 border-b border-[#243044] flex items-center justify-center gap-1.5 shrink-0">
@@ -35,8 +39,26 @@ export const DrivingPanel: React.FC<DrivingPanelProps> = ({
           ref={roadCanvasRef}
           width={900}
           height={420}
-          className="w-full h-full object-cover block"
+          className="w-full h-full block"
         />
+
+        {isGoalReached && (
+          <div className="absolute inset-x-4 top-14 bg-slate-950/90 border-2 border-[#facc15] rounded-2xl p-3.5 text-center shadow-[0_0_30px_rgba(250,204,21,0.45)] backdrop-blur-sm">
+            <div className="text-lg sm:text-xl font-black text-[#facc15] tracking-tight">
+              🏆 ¡META ALCANZADA! BATERÍA CARGADA AL 100%
+            </div>
+            <p className="text-xs text-slate-200 mt-1">
+              Has generado suficiente energía eléctrica con tu pedaleo para recargar por completo la batería de 12 V.
+            </p>
+            <button
+              type="button"
+              onClick={onResetSimulation}
+              className="mt-2.5 bg-[#22c55e] hover:bg-[#4ade80] text-slate-950 font-black text-xs sm:text-sm px-4 py-1.5 rounded-xl shadow transition cursor-pointer"
+            >
+              🔄 Reiniciar Reto (0%)
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="bg-[#192336] border border-[#28354b] rounded-xl p-2.5 space-y-2 shrink-0">

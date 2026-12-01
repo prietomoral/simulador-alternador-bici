@@ -25,7 +25,13 @@ export default function App() {
     defrost: false,
   });
 
-  const { telemetry, roadCanvasRef, scopeCanvasRef, triggerPedalPulse } = useAlternatorPhysics({
+  const {
+    telemetry,
+    roadCanvasRef,
+    scopeCanvasRef,
+    triggerPedalPulse,
+    resetSimulation,
+  } = useAlternatorPhysics({
     btDeviceName,
     wheelRpm,
     pulleyRatio,
@@ -61,6 +67,7 @@ export default function App() {
           onPulleyChange={setPulleyRatio}
           onToggleConsumer={toggleConsumer}
           onPedalPulse={triggerPedalPulse}
+          onResetSimulation={resetSimulation}
         />
 
         <AlternatorPanel

@@ -47,6 +47,22 @@ export function useAlternatorPhysics({
     simRef.current.speedPct = Math.min(100, simRef.current.speedPct + 14);
   }, [btDeviceName]);
 
+  const resetSimulation = useCallback(() => {
+    simRef.current.soc = 0;
+    simRef.current.speedPct = 0;
+    setTelemetry((prev) => ({
+      ...prev,
+      soc: 0,
+      voltage: 11.4,
+      rpm: 0,
+      hz: 0,
+      speedPct: 0,
+      generatedAmps: 0.0,
+      effortPct: 0,
+      altRectifiedVolts: 0.0,
+    }));
+  }, []);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Space' && document.activeElement?.tagName !== 'INPUT') {
@@ -142,5 +158,6 @@ export function useAlternatorPhysics({
     roadCanvasRef,
     scopeCanvasRef,
     triggerPedalPulse,
+    resetSimulation,
   };
 }

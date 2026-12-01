@@ -12,145 +12,154 @@ export function drawRoadScene(
 
   const w = canvas.width;
   const h = canvas.height;
-  const horizonY = h * 0.44;
+  const horizonY = h * 0.42;
 
-  // Cielo
+  // Punto de fuga a la izquierda para circular por el CARRIL DERECHO (España)
+  const vanishX = w * 0.38;
+
+  ctx.clearRect(0, 0, w, h);
+
+  // 1. CIELO TROPICAL REALISTA
   const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
-  skyGrad.addColorStop(0, '#0284c7');
-  skyGrad.addColorStop(1, '#7dd3fc');
+  skyGrad.addColorStop(0, '#0369a1');
+  skyGrad.addColorStop(0.5, '#38bdf8');
+  skyGrad.addColorStop(0.85, '#e0f2fe');
+  skyGrad.addColorStop(1, '#fef9c3');
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, w, horizonY);
 
   // Sol
-  const sunX = w * 0.82;
-  const sunY = h * 0.22;
-  const sunGlow = ctx.createRadialGradient(sunX, sunY, 14, sunX, sunY, 48);
-  sunGlow.addColorStop(0, '#fef08a');
-  sunGlow.addColorStop(0.5, 'rgba(254, 240, 138, 0.5)');
-  sunGlow.addColorStop(1, 'rgba(254, 240, 138, 0)');
-  ctx.fillStyle = sunGlow;
+  const sunX = w * 0.78;
+  const sunY = h * 0.19;
+  const sunHalo = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 95);
+  sunHalo.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
+  sunHalo.addColorStop(0.3, 'rgba(254, 240, 138, 0.55)');
+  sunHalo.addColorStop(1, 'rgba(254, 240, 138, 0)');
+  ctx.fillStyle = sunHalo;
   ctx.beginPath();
-  ctx.arc(sunX, sunY, 48, 0, Math.PI * 2);
+  ctx.arc(sunX, sunY, 95, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = '#fef08a';
+  ctx.fillStyle = '#ffffff';
   ctx.beginPath();
   ctx.arc(sunX, sunY, 20, 0, Math.PI * 2);
   ctx.fill();
 
-  // Nubes
-  drawCloud(ctx, w * 0.28, h * 0.22, 1.25);
-  drawCloud(ctx, w * 0.58, h * 0.30, 0.95);
+  drawTropicalCloud(ctx, w * 0.24, h * 0.19, 1.25);
+  drawTropicalCloud(ctx, w * 0.52, h * 0.25, 0.92);
 
-  // Colinas
-  ctx.fillStyle = '#4d7c0f';
-  ctx.beginPath();
-  ctx.moveTo(0, horizonY);
-  ctx.quadraticCurveTo(w * 0.25, horizonY - 34, w * 0.52, horizonY);
-  ctx.quadraticCurveTo(w * 0.78, horizonY - 38, w, horizonY - 8);
-  ctx.lineTo(w, horizonY + 12);
-  ctx.lineTo(0, horizonY + 12);
-  ctx.fill();
+  drawCoastalSkyline(ctx, w, horizonY);
 
-  // Pradera y Carretera
-  ctx.fillStyle = '#65a30d';
+  // 2. TERRENO NATURAL Y BERMA EN PERSPECTIVA
+  const groundGrad = ctx.createLinearGradient(0, horizonY, 0, h);
+  groundGrad.addColorStop(0, '#84cc16');
+  groundGrad.addColorStop(0.35, '#65a30d');
+  groundGrad.addColorStop(1, '#3f6212');
+  ctx.fillStyle = groundGrad;
   ctx.fillRect(0, horizonY, w, h - horizonY);
 
-  ctx.fillStyle = '#334155';
+  // Berma de arena/grava
+  ctx.fillStyle = '#d6c79c';
   ctx.beginPath();
-  ctx.moveTo(w * 0.47, horizonY);
-  ctx.lineTo(w * 0.53, horizonY);
-  ctx.lineTo(w * 0.80, h);
-  ctx.lineTo(w * 0.20, h);
+  ctx.moveTo(vanishX - w * 0.045, horizonY);
+  ctx.lineTo(vanishX + w * 0.045, horizonY);
+  ctx.lineTo(w * 0.98, h);
+  ctx.lineTo(0, h);
   ctx.closePath();
   ctx.fill();
 
-  // Arcenes y línea central
-  ctx.strokeStyle = '#ffffff';
+  // 3. AUTOPISTA DE ASFALTO REALISTA (CONDUCCIÓN POR EL CARRIL DERECHO)
+  const roadLeftTop = vanishX - w * 0.032;
+  const roadRightTop = vanishX + w * 0.032;
+  const roadLeftBottom = -w * 0.12;
+  const roadRightBottom = w * 0.92;
+
+  const roadGrad = ctx.createLinearGradient(0, horizonY, 0, h);
+  roadGrad.addColorStop(0, '#94a3b8');
+  roadGrad.addColorStop(0.18, '#64748b');
+  roadGrad.addColorStop(0.55, '#475569');
+  roadGrad.addColorStop(1, '#1e293b');
+  ctx.fillStyle = roadGrad;
+  ctx.beginPath();
+  ctx.moveTo(roadLeftTop, horizonY);
+  ctx.lineTo(roadRightTop, horizonY);
+  ctx.lineTo(roadRightBottom, h);
+  ctx.lineTo(roadLeftBottom, h);
+  ctx.closePath();
+  ctx.fill();
+
+  // Huellas de rodadura centradas en el CARRIL DERECHO
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.18)';
+  ctx.beginPath();
+  ctx.moveTo(vanishX + w * 0.005, horizonY);
+  ctx.lineTo(vanishX + w * 0.025, horizonY);
+  ctx.lineTo(w * 0.80, h);
+  ctx.lineTo(w * 0.36, h);
+  ctx.closePath();
+  ctx.fill();
+
+  // Línea continua del arcén derecho
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
   ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.moveTo(w * 0.47, horizonY);
-  ctx.lineTo(w * 0.21, h);
-  ctx.moveTo(w * 0.53, horizonY);
-  ctx.lineTo(w * 0.79, h);
+  ctx.moveTo(roadRightTop - 3, horizonY);
+  ctx.lineTo(roadRightBottom - 16, h);
   ctx.stroke();
 
-  ctx.setLineDash([18, 22]);
-  ctx.lineDashOffset = -(offset % 40);
-  ctx.beginPath();
-  ctx.moveTo(w * 0.5, horizonY + 4);
-  ctx.lineTo(w * 0.5, h);
-  ctx.stroke();
-  ctx.setLineDash([]);
+  // Línea blanca discontinua central (a la izquierda del volante)
+  drawSpanishCenterLine(ctx, vanishX, w * 0.24, horizonY, h, offset);
 
-  // Haz de luces
+  // Guardarraíles metálicos laterales
+  drawGuardrails(ctx, vanishX, w, h, horizonY, offset);
+
+  // 4. HAZ DE FAROS LED PROYECTADO SOBRE EL CARRIL DERECHO
   if (lightsOn) {
     const beamAlpha = Math.max(0.18, Math.min(0.55, (voltage - 11.2) / 3.2));
-    const beamGrad = ctx.createLinearGradient(w * 0.5, h * 0.78, w * 0.5, horizonY + 10);
-    beamGrad.addColorStop(0, `rgba(254, 249, 195, ${beamAlpha})`);
+    const beamGrad = ctx.createLinearGradient(w * 0.52, h * 0.82, vanishX + 14, horizonY + 12);
+    beamGrad.addColorStop(0, `rgba(255, 255, 235, ${beamAlpha})`);
+    beamGrad.addColorStop(0.55, `rgba(254, 249, 195, ${beamAlpha * 0.45})`);
     beamGrad.addColorStop(1, 'rgba(254, 249, 195, 0)');
+
     ctx.fillStyle = beamGrad;
     ctx.beginPath();
-    ctx.moveTo(w * 0.30, h * 0.78);
-    ctx.lineTo(w * 0.44, horizonY + 10);
-    ctx.lineTo(w * 0.56, horizonY + 10);
-    ctx.lineTo(w * 0.70, h * 0.78);
+    ctx.moveTo(w * 0.28, h * 0.82);
+    ctx.lineTo(vanishX + 2, horizonY + 12);
+    ctx.lineTo(vanishX + 28, horizonY + 12);
+    ctx.lineTo(w * 0.86, h * 0.82);
     ctx.closePath();
     ctx.fill();
   }
 
-  // Árboles
-  for (let i = 0; i < 5; i++) {
-    const progress = ((i / 5) + (offset * 0.0025)) % 1;
-    const scale = 0.3 + progress * 1.15;
-    const y = horizonY + progress * (h * 0.44);
-    drawTree(ctx, w * 0.44 - progress * (w * 0.34), y, scale);
-    drawTree(ctx, w * 0.56 + progress * (w * 0.34), y, scale);
+  // 5. PALMERAS TROPICALES EN PERSPECTIVA
+  const numItems = 6;
+  for (let i = 0; i < numItems; i++) {
+    const progress = ((i / numItems) + (offset * 0.0026)) % 1;
+    const eased = Math.pow(progress, 1.45);
+    const scale = 0.22 + eased * 1.3;
+    const y = horizonY + eased * (h * 0.48);
+    const leftX = (vanishX - w * 0.055) - eased * (w * 0.36);
+    const rightX = (vanishX + w * 0.055) + eased * (w * 0.54);
+
+    drawBrightPalmTree(ctx, leftX, y, scale, -1);
+    drawBrightPalmTree(ctx, rightX, y, scale, 1);
   }
 
-  // Capó rojo, salpicadero y volante
-  ctx.fillStyle = '#b91c1c';
-  ctx.beginPath();
-  ctx.moveTo(w * 0.24, h * 0.92);
-  ctx.lineTo(w * 0.35, h * 0.72);
-  ctx.lineTo(w * 0.65, h * 0.72);
-  ctx.lineTo(w * 0.76, h * 0.92);
-  ctx.closePath();
-  ctx.fill();
+  // 6. ARCO DE META AL LLEGAR AL 95% - 100%
+  if (soc >= 95) {
+    const finishProgress = soc >= 100 ? 0.52 : ((soc - 95) / 5) * 0.52;
+    drawFinishLineArch(ctx, vanishX, w, h, horizonY, finishProgress, soc >= 100);
+  }
 
-  ctx.strokeStyle = '#fca5a5';
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.moveTo(w * 0.35, h * 0.72);
-  ctx.lineTo(w * 0.65, h * 0.72);
-  ctx.stroke();
+  // 7. SALPICADERO COMPLETO CON MARCADOR DESPEJADO Y VOLANTE DEPORTIVO
+  drawRealisticDashboardAndWheel(ctx, w, h, speedPct, voltage, soc, offset);
 
-  ctx.fillStyle = '#0f172a';
-  ctx.beginPath();
-  ctx.moveTo(0, h * 0.90);
-  ctx.quadraticCurveTo(w * 0.5, h * 0.83, w, h * 0.90);
-  ctx.lineTo(w, h);
-  ctx.lineTo(0, h);
-  ctx.fill();
-
-  ctx.strokeStyle = '#1e293b';
-  ctx.lineWidth = 13;
-  ctx.beginPath();
-  ctx.arc(w * 0.5, h * 0.98, 62, Math.PI, Math.PI * 2);
-  ctx.stroke();
-
-  ctx.fillStyle = '#1e293b';
-  ctx.beginPath();
-  ctx.arc(w * 0.5, h * 0.98, 22, 0, Math.PI * 2);
-  ctx.fill();
-
-  // HUD superior flotante
+  // 8. BARRA HUD SUPERIOR FLOTANTE
   const hudX = 18;
-  const hudY = 14;
+  const hudY = 12;
   const hudW = w - 36;
   const hudH = 38;
 
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
   ctx.beginPath();
   ctx.roundRect(hudX, hudY, hudW, hudH, 9);
   ctx.fill();
@@ -174,33 +183,531 @@ export function drawRoadScene(
   }
 }
 
-function drawCloud(ctx: CanvasRenderingContext2D, x: number, y: number, s: number) {
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+/* --- LÍNEA BLANCA DISCONTINUA CENTRAL (NORMATIVA ESPAÑOLA) --- */
+function drawSpanishCenterLine(
+  ctx: CanvasRenderingContext2D,
+  topX: number,
+  bottomX: number,
+  horizonY: number,
+  h: number,
+  offset: number
+) {
+  const segments = 9;
+  const cycle = (offset * 0.008) % 1;
+
+  for (let i = 0; i < segments; i++) {
+    const t1 = (i + cycle) / segments;
+    const t2 = (i + cycle + 0.45) / segments;
+    if (t1 >= 1) continue;
+
+    const p1 = Math.pow(t1, 1.55);
+    const p2 = Math.pow(Math.min(1, t2), 1.55);
+
+    const y1 = horizonY + p1 * (h - horizonY);
+    const y2 = horizonY + p2 * (h - horizonY);
+
+    const x1 = topX + (bottomX - topX) * p1;
+    const x2 = topX + (bottomX - topX) * p2;
+
+    const lineW = Math.max(1.5, p1 * 6.5);
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+    ctx.lineWidth = lineW;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+}
+
+/* --- GUARDARRAÍLES METÁLICOS LATERALES --- */
+function drawGuardrails(
+  ctx: CanvasRenderingContext2D,
+  vanishX: number,
+  w: number,
+  h: number,
+  horizonY: number,
+  offset: number
+) {
+  const posts = 9;
+  const cycle = (offset * 0.004) % 1;
+
+  const leftTop = vanishX - w * 0.036;
+  const rightTop = vanishX + w * 0.036;
+  const leftBottom = -w * 0.05;
+  const rightBottom = w * 0.94;
+
+  for (let i = 0; i < posts; i++) {
+    const t = (i + cycle) / posts;
+    const p = Math.pow(t, 1.45);
+    const y = horizonY + p * (h - horizonY);
+    const postH = 4 + p * 18;
+    const postW = Math.max(1.5, p * 4);
+
+    const lx = leftTop + (leftBottom - leftTop) * p;
+    const rx = rightTop + (rightBottom - rightTop) * p;
+
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(lx - postW / 2, y - postH, postW, postH);
+    ctx.fillRect(rx - postW / 2, y - postH, postW, postH);
+
+    ctx.fillStyle = '#fb923c';
+    ctx.fillRect(lx - postW / 2, y - postH * 0.75, postW, Math.max(1.5, p * 3));
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(rx - postW / 2, y - postH * 0.75, postW, Math.max(1.5, p * 3));
+  }
+
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.arc(x, y, 13 * s, 0, Math.PI * 2);
-  ctx.arc(x + 12 * s, y - 4 * s, 15 * s, 0, Math.PI * 2);
-  ctx.arc(x + 25 * s, y, 12 * s, 0, Math.PI * 2);
+  ctx.moveTo(leftTop, horizonY - 3);
+  ctx.lineTo(leftBottom, h - 14);
+  ctx.moveTo(rightTop, horizonY - 3);
+  ctx.lineTo(rightBottom, h - 14);
+  ctx.stroke();
+}
+
+/* --- SALPICADERO COMPLETO CON VELOCÍMETRO TOTALMENTE VISIBLE Y VOLANTE --- */
+function drawRealisticDashboardAndWheel(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  speedPct: number,
+  voltage: number,
+  soc: number,
+  offset: number
+) {
+  const cx = w * 0.37; // Puesto del conductor a la izquierda
+  const cy = h * 0.915; // Volante más bajo para dejar todo el marcador libre arriba
+  const radius = 56;
+  const displaySpeedKmh = Math.round((speedPct / 100) * 120);
+  const roundedSoc = Math.round(soc);
+
+  // 1. CUERPO PRINCIPAL DEL SALPICADERO
+  const dashGrad = ctx.createLinearGradient(0, h * 0.72, 0, h);
+  dashGrad.addColorStop(0, '#334155');
+  dashGrad.addColorStop(0.22, '#1e293b');
+  dashGrad.addColorStop(0.65, '#0f172a');
+  dashGrad.addColorStop(1, '#090d16');
+
+  ctx.fillStyle = dashGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.80);
+  ctx.quadraticCurveTo(cx, h * 0.65, w * 0.54, h * 0.78);
+  ctx.lineTo(w, h * 0.81);
+  ctx.lineTo(w, h);
+  ctx.lineTo(0, h);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.80);
+  ctx.quadraticCurveTo(cx, h * 0.65, w * 0.54, h * 0.78);
+  ctx.lineTo(w, h * 0.81);
+  ctx.stroke();
+
+  // Tira LED ambiental
+  ctx.strokeStyle = speedPct > 5 ? '#38bdf8' : '#64748b';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.855);
+  ctx.lineTo(cx - radius - 22, h * 0.835);
+  ctx.moveTo(cx + radius + 22, h * 0.835);
+  ctx.lineTo(w, h * 0.865);
+  ctx.stroke();
+
+  // 2. REJILLAS DE AIREACIÓN
+  drawAirVent(ctx, w * 0.07, h * 0.87, 56, 24);
+  drawAirVent(ctx, w * 0.59, h * 0.875, 48, 20);
+  drawAirVent(ctx, w * 0.66, h * 0.88, 48, 20);
+  drawAirVent(ctx, w * 0.91, h * 0.885, 56, 24);
+
+  // 3. PANTALLA MULTIMEDIA CENTRAL (Infotainment con GPS, velocidad y batería)
+  const screenX = w * 0.565;
+  const screenY = h * 0.725;
+  const screenW = 152;
+  const screenH = 56;
+
+  ctx.fillStyle = '#090d16';
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(screenX, screenY, screenW, screenH, 7);
+  ctx.fill();
+  ctx.stroke();
+
+  // Mini mapa GPS
+  ctx.fillStyle = '#132a3a';
+  ctx.fillRect(screenX + 5, screenY + 5, 54, screenH - 10);
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(screenX + 12, screenY + screenH - 8);
+  ctx.lineTo(screenX + 26, screenY + 26);
+  ctx.lineTo(screenX + 46, screenY + 12);
+  ctx.stroke();
+
+  // Telemetría en la pantalla multimedia
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 9.5px sans-serif';
+  ctx.fillText(`BAT: ${roundedSoc}%  |  ${voltage.toFixed(1)} V`, screenX + 64, screenY + 18);
+  ctx.fillStyle = '#facc15';
+  ctx.font = '900 11px sans-serif';
+  ctx.fillText(`VEL: ${displaySpeedKmh} km/h`, screenX + 64, screenY + 33);
+  ctx.fillStyle = speedPct > 0 ? '#22c55e' : '#94a3b8';
+  ctx.font = 'bold 9px sans-serif';
+  ctx.fillText(speedPct > 0 ? '● CARGANDO' : '● EN ESPERA', screenX + 64, screenY + 47);
+
+  // 4. CUADRO DE INSTRUMENTOS DIGITAL (Elevado y con la velocidad en la zona superior despejada)
+  const clusterW = 152;
+  const clusterH = 60;
+  const clusterX = cx - clusterW / 2;
+  const clusterY = h * 0.625;
+
+  ctx.fillStyle = '#060a12';
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.roundRect(clusterX, clusterY, clusterW, clusterH, 16);
+  ctx.fill();
+  ctx.stroke();
+
+  // Lectura grande de VELOCIDAD en la parte superior del cuadro (100% libre del volante)
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 24px sans-serif';
+  ctx.fillText(`${displaySpeedKmh}`, cx - 14, clusterY + 28);
+
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = 'bold 12px sans-serif';
+  ctx.fillText('km/h', cx + 26, clusterY + 27);
+
+  // Barra de progreso de velocidad en la franja inferior del cuadro
+  const barX = clusterX + 14;
+  const barY = clusterY + 36;
+  const barW = clusterW - 28;
+  const barH = 6;
+
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath();
+  ctx.roundRect(barX, barY, barW, barH, 3);
+  ctx.fill();
+
+  if (speedPct > 0) {
+    ctx.fillStyle = speedPct > 80 ? '#ef4444' : speedPct > 50 ? '#facc15' : '#38bdf8';
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, (barW * speedPct) / 100, barH, 3);
+    ctx.fill();
+  }
+
+  // Escala 0 - 60 - 120 debajo de la barra
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = 'bold 8px sans-serif';
+  ctx.fillText('0', clusterX + 16, clusterY + 52);
+  ctx.fillText('60', cx, clusterY + 52);
+  ctx.fillText('120', clusterX + clusterW - 18, clusterY + 52);
+  ctx.textAlign = 'left';
+
+  // 5. VOLANTE DEPORTIVO DE 3 RADIOS
+  const steerAngle = speedPct > 1 ? Math.sin(offset * 0.015) * 0.045 : 0;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(steerAngle);
+
+  // Levas secuenciales
+  ctx.fillStyle = '#94a3b8';
+  ctx.beginPath();
+  ctx.roundRect(-radius - 2, -22, 13, 26, 4);
+  ctx.roundRect(radius - 11, -22, 13, 26, 4);
+  ctx.fill();
+
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 10px sans-serif';
+  ctx.fillText('−', -radius + 2, -6);
+  ctx.fillText('+', radius - 8, -6);
+
+  // Sombra y aro principal
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+  ctx.lineWidth = 13;
+  ctx.beginPath();
+  ctx.arc(0, 3, radius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 11;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Empuñaduras ergonómicas
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 13;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, Math.PI * 0.84, Math.PI * 1.16);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, -Math.PI * 0.16, Math.PI * 0.16);
+  ctx.stroke();
+  ctx.lineCap = 'butt';
+
+  // Costura roja
+  ctx.strokeStyle = '#f43f5e';
+  ctx.lineWidth = 1.3;
+  ctx.setLineDash([3, 3]);
+  ctx.beginPath();
+  ctx.arc(0, 0, radius - 3, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Marca superior roja
+  ctx.strokeStyle = '#fb7185';
+  ctx.lineWidth = 11;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, Math.PI * 1.475, Math.PI * 1.525);
+  ctx.stroke();
+
+  // Radios metálicos cepillados
+  const spokeGrad = ctx.createLinearGradient(-radius, -10, radius, 20);
+  spokeGrad.addColorStop(0, '#94a3b8');
+  spokeGrad.addColorStop(0.5, '#cbd5e1');
+  spokeGrad.addColorStop(1, '#64748b');
+  ctx.fillStyle = spokeGrad;
+
+  ctx.beginPath();
+  ctx.moveTo(-18, -5);
+  ctx.lineTo(-radius + 5, -8);
+  ctx.lineTo(-radius + 5, 5);
+  ctx.lineTo(-16, 8);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(18, -5);
+  ctx.lineTo(radius - 5, -8);
+  ctx.lineTo(radius - 5, 5);
+  ctx.lineTo(16, 8);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(-10, 16);
+  ctx.lineTo(-7, radius - 5);
+  ctx.lineTo(7, radius - 5);
+  ctx.lineTo(10, 16);
+  ctx.closePath();
+  ctx.fill();
+
+  // Botoneras multifunción
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.roundRect(-43, -4.5, 16, 9, 2.5);
+  ctx.roundRect(27, -4.5, 16, 9, 2.5);
+  ctx.fill();
+
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath();
+  ctx.arc(-38, 0, 1.5, 0, Math.PI * 2);
+  ctx.arc(-32, 0, 1.5, 0, Math.PI * 2);
+  ctx.arc(32, 0, 1.5, 0, Math.PI * 2);
+  ctx.arc(38, 0, 1.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Núcleo central
+  const hubGrad = ctx.createRadialGradient(-4, -5, 3, 0, 0, 22);
+  hubGrad.addColorStop(0, '#334155');
+  hubGrad.addColorStop(1, '#0f172a');
+  ctx.fillStyle = hubGrad;
+  ctx.beginPath();
+  ctx.arc(0, 1, 20, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  // Emblema central
+  ctx.fillStyle = '#e11d48';
+  ctx.beginPath();
+  ctx.moveTo(0, -5);
+  ctx.lineTo(6, 1);
+  ctx.lineTo(0, 7);
+  ctx.lineTo(-6, 1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawAirVent(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+) {
+  ctx.fillStyle = '#090d16';
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(x - w / 2, y, w, h, 4);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 1.2;
+  for (let ly = y + 5; ly < y + h - 3; ly += 4.5) {
+    ctx.beginPath();
+    ctx.moveTo(x - w / 2 + 4, ly);
+    ctx.lineTo(x + w / 2 - 4, ly);
+    ctx.stroke();
+  }
+}
+
+function drawFinishLineArch(
+  ctx: CanvasRenderingContext2D,
+  vanishX: number,
+  w: number,
+  h: number,
+  horizonY: number,
+  progress: number,
+  isCompleted: boolean
+) {
+  const y = horizonY + progress * (h - horizonY);
+  const centerX = vanishX + (w * 0.40 - vanishX) * progress;
+  const roadHalfWidth = w * (0.032 + progress * 0.44);
+  const leftPostX = centerX - roadHalfWidth;
+  const rightPostX = centerX + roadHalfWidth;
+  const archHeight = 36 + progress * 115;
+
+  const squares = 12;
+  const sqW = (roadHalfWidth * 2) / squares;
+  const sqH = Math.max(4, progress * 12);
+
+  for (let row = 0; row < 2; row++) {
+    for (let col = 0; col < squares; col++) {
+      ctx.fillStyle = (row + col) % 2 === 0 ? '#ffffff' : '#0f172a';
+      ctx.fillRect(leftPostX + col * sqW, y - sqH + row * sqH, sqW, sqH);
+    }
+  }
+
+  const postW = Math.max(4, progress * 14);
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(leftPostX - postW / 2, y - archHeight, postW, archHeight);
+  ctx.fillRect(rightPostX - postW / 2, y - archHeight, postW, archHeight);
+
+  ctx.fillStyle = isCompleted ? '#22c55e' : '#38bdf8';
+  ctx.fillRect(leftPostX - 1.5, y - archHeight, 3, archHeight);
+  ctx.fillRect(rightPostX - 1.5, y - archHeight, 3, archHeight);
+
+  const bannerH = Math.max(14, progress * 38);
+  const bannerY = y - archHeight;
+
+  ctx.fillStyle = '#090d16';
+  ctx.strokeStyle = isCompleted ? '#facc15' : '#f43f5e';
+  ctx.lineWidth = Math.max(1.5, progress * 3.5);
+  ctx.beginPath();
+  ctx.roundRect(leftPostX - postW, bannerY, roadHalfWidth * 2 + postW * 2, bannerH, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  const fontSize = Math.max(8, Math.round(progress * 22));
+  ctx.fillStyle = isCompleted ? '#facc15' : '#ffffff';
+  ctx.font = `900 ${fontSize}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillText(
+    isCompleted ? '🏁 ¡META! BATERÍA 100% 🏁' : '🏁 META 100% 🏁',
+    centerX,
+    bannerY + bannerH * 0.68
+  );
+  ctx.textAlign = 'left';
+}
+
+function drawTropicalCloud(ctx: CanvasRenderingContext2D, x: number, y: number, s: number) {
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+  ctx.beginPath();
+  ctx.arc(x, y, 15 * s, 0, Math.PI * 2);
+  ctx.arc(x + 14 * s, y - 5 * s, 18 * s, 0, Math.PI * 2);
+  ctx.arc(x + 30 * s, y, 14 * s, 0, Math.PI * 2);
   ctx.fill();
 }
 
-function drawTree(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number) {
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+function drawCoastalSkyline(ctx: CanvasRenderingContext2D, w: number, horizonY: number) {
+  const buildings = [
+    { x: 0.05, bw: 0.04, bh: 26, color: '#7dd3fc' },
+    { x: 0.10, bw: 0.05, bh: 40, color: '#fbcfe8' },
+    { x: 0.16, bw: 0.035, bh: 22, color: '#bae6fd' },
+    { x: 0.21, bw: 0.045, bh: 32, color: '#fde68a' },
+    { x: 0.67, bw: 0.04, bh: 24, color: '#fbcfe8' },
+    { x: 0.72, bw: 0.05, bh: 42, color: '#7dd3fc' },
+    { x: 0.78, bw: 0.04, bh: 30, color: '#fde68a' },
+    { x: 0.83, bw: 0.05, bh: 46, color: '#bae6fd' },
+    { x: 0.90, bw: 0.045, bh: 28, color: '#fbcfe8' },
+  ];
+
+  for (const b of buildings) {
+    const bx = w * b.x;
+    const bw = w * b.bw;
+    const by = horizonY - b.bh;
+
+    ctx.fillStyle = b.color;
+    ctx.fillRect(bx, by, bw, b.bh);
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+    ctx.fillRect(bx, by, bw * 0.35, b.bh);
+  }
+}
+
+function drawBrightPalmTree(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale: number,
+  dir: number
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
   ctx.beginPath();
-  ctx.ellipse(x, y + 6 * scale, 15 * scale, 4 * scale, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 4, 16, 4, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = '#78350f';
-  ctx.fillRect(x - 3 * scale, y - 14 * scale, 6 * scale, 20 * scale);
-
-  ctx.fillStyle = '#15803d';
+  ctx.strokeStyle = '#92400e';
+  ctx.lineWidth = 4.5;
+  ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.arc(x, y - 22 * scale, 19 * scale, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.moveTo(0, 2);
+  ctx.quadraticCurveTo(dir * 6, -24, dir * 2, -48);
+  ctx.stroke();
 
-  ctx.fillStyle = '#22c55e';
-  ctx.beginPath();
-  ctx.arc(x - 4 * scale, y - 25 * scale, 12 * scale, 0, Math.PI * 2);
-  ctx.fill();
+  const topX = dir * 2;
+  const topY = -48;
+  const fronds = [-2.5, -1.8, -1.0, -0.2, 0.45];
+
+  for (const angle of fronds) {
+    ctx.strokeStyle = '#16a34a';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(topX, topY);
+    const endX = topX + Math.cos(angle) * 24;
+    const endY = topY + Math.sin(angle) * 16 + 8;
+    ctx.quadraticCurveTo(
+      topX + Math.cos(angle) * 14,
+      topY + Math.sin(angle) * 14 - 4,
+      endX,
+      endY
+    );
+    ctx.stroke();
+  }
+
+  ctx.restore();
 }
 
 export function drawOscilloscope(
